@@ -10,9 +10,12 @@ import (
 	"time"
 
 	"tictactoe/config"
-	"tictactoe/internal/datasource/postgres"
-	"tictactoe/internal/domain/service"
-	webhttp "tictactoe/internal/web/http"
+	gameRepo "tictactoe/internal/datasource/postgres/game"
+	userRepo "tictactoe/internal/datasource/postgres/user"
+	gameService "tictactoe/internal/domain/service/game"
+	userService "tictactoe/internal/domain/service/user"
+	gameHttp "tictactoe/internal/web/http/game"
+	userHttp "tictactoe/internal/web/http/user"
 	"tictactoe/logger"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,11 +27,19 @@ var Module = fx.Options(
 		newLogger,
 		newPgxPool,
 		databaseConnectTimeout,
-		postgres.NewGameRepository,
+		gameRepo.NewGameRepository,
 		asGameRepository,
-		service.NewGameService,
+		gameService.NewGameService,
 		asGameService,
-		webhttp.NewGameHTTPHandler,
+		gameHttp.NewGameHTTPHandler,
+		userRepo.NewUserRepository,
+		asUserRepository,
+		userService.NewUserService,
+		asAuthUserService,
+		userService.NewAuthService,
+		asUserHTTPService,
+		userHttp.NewUserAuthenticator,
+		userHttp.NewUserHTTPHandler,
 		newMux,
 		newHTTPServer,
 	),
@@ -68,17 +79,30 @@ func databaseConnectTimeout(cfg config.Config) time.Duration {
 	return cfg.Database.OperationTimeout
 }
 
-func asGameRepository(r *postgres.GameRepository) service.GameRepository {
+func asGameRepository(r *gameRepo.GameRepository) gameService.GameRepository {
 	return r
 }
 
-func asGameService(s *service.GameService) webhttp.GameService {
+func asGameService(s *gameService.GameService) gameHttp.GameService {
 	return s
 }
 
-func newMux(h *webhttp.GameHTTPHandler) *http.ServeMux {
+func asUserRepository(r *userRepo.UserRepository) userService.UserRepository {
+	return r
+}
+
+func asAuthUserService(s *userService.UserService) userService.UserService {
+	return *s
+}
+
+func asUserHTTPService(s *userService.AuthService) userHttp.UserService {
+	return s
+}
+
+func newMux(games *gameHttp.GameHTTPHandler, users *userHttp.UserHTTPHandler) *http.ServeMux {
 	mux := http.NewServeMux()
-	h.RegisterRoutes(mux)
+	games.RegisterRoutes(mux)
+	users.RegisterRoutes(mux)
 	return mux
 }
 
